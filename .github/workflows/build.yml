@@ -1,0 +1,51 @@
+name: Build Mod
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Gradle 8.14
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+
+      - name: Zip dosyasini ac
+        run: |
+          set -e
+          ZIP=$(find . -maxdepth 1 -type f -iname '*.zip' | head -n 1)
+          if [ -z "$ZIP" ]; then echo "Repo kokunde .zip bulunamadi"; exit 1; fi
+          echo "Zip: $ZIP"
+          rm -rf _work
+          mkdir _work
+          unzip -q "$ZIP" -d _work
+          SETTINGS=$(find _work -name settings.gradle | head -n 1)
+          if [ -z "$SETTINGS" ]; then echo "settings.gradle bulunamadi"; exit 1; fi
+          echo "PROJ=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+
+      - name: Jar derle
+        run: |
+          cd "$PROJ"
+          gradle build --no-daemon --stacktrace
+
+      - name: Jar yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: bloodfx-jar
+          path: ${{ env.PROJ }}/build/libs/*.jar
+          if-no-files-found: error
